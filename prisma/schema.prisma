@@ -1,0 +1,104 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String
+  role      UserRole   @default(STUDENT)
+  roll      String?    // Roll number for students (e.g., 2203102)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // Teacher relations
+  topics    Topic[]    @relation("TeacherTopics")
+  classes   Class[]    @relation("TeacherClasses")
+
+  // Student relations
+  feedbacks Feedback[] @relation("StudentFeedback")
+  enrollments ClassEnrollment[] @relation("StudentEnrollment")
+
+  @@map("users")
+}
+
+enum UserRole {
+  TEACHER
+  STUDENT
+  ADMIN
+}
+
+model Class {
+  id        String     @id @default(cuid())
+  name      String
+  subjectCode String?
+  series    Int?       // e.g., 22, 23, 24 for year
+  section   String?    // e.g., A, B, C
+  code      String     @unique // Auto-generated 6-character code
+  teacherId String
+  teacher   User       @relation("TeacherClasses", fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  topics    Topic[]
+  enrollments ClassEnrollment[]
+
+  @@map("classes")
+}
+
+model ClassEnrollment {
+  id        String     @id @default(cuid())
+  studentId String
+  student   User       @relation("StudentEnrollment", fields: [studentId], references: [id], onDelete: Cascade)
+  classId   String
+  class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@unique([studentId, classId])
+  @@map("class_enrollments")
+}
+
+model Topic {
+  id        String     @id @default(cuid())
+  title     String
+  description String?
+  classId   String
+  class     Class      @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   User       @relation("TeacherTopics", fields: [teacherId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  feedbacks Feedback[]
+
+  @@map("topics")
+}
+
+model Feedback {
+  id           String     @id @default(cuid())
+  studentId    String
+  student      User       @relation("StudentFeedback", fields: [studentId], references: [id], onDelete: Cascade)
+  topicId      String
+  topic        Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  
+  // Understanding level: 1 (don't understand) to 5 (fully understand)
+  understandingLevel Int // 1-5
+  
+  // Optional comment/notes from student
+  notes        String?
+  
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([studentId, topicId])
+  @@map("feedbacks")
+}
